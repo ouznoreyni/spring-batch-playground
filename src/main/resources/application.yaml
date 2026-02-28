@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: spring-batch-playground
+
+  # R2DBC (reactive database access)
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/msisdn_db
+    username: myuser
+    password: secret
+    pool:
+      initial-size: 10
+      max-size: 50
+      max-idle-time: 30m
+
+  # JDBC (for Flyway migrations only)
+  datasource:
+    url: jdbc:postgresql://localhost:5432/msisdn_db
+    username: myuser
+    password: secret
+    driver-class-name: org.postgresql.Driver
+
+  # Flyway
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  # Redis
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 5s
+
+  # Disable Spring Batch auto-start
+  batch:
+    job:
+      enabled: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+# MSISDN generation configuration
+msisdn:
+  generation:
+    batch-size: 10000
+    concurrency: 4
+    lock-ttl-seconds: 600
+    min-subscriber-number: 770000000
+    max-subscriber-number: 779999999
+
+# Actuator / Metrics
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  level:
+    sn.noreyni: DEBUG
+    io.r2dbc.postgresql: INFO

@@ -1,0 +1,289 @@
+
+## 🎯 Contexte Métier
+
+Nous développons un système de gestion de numéros MSISDN.
+
+Nous avons les tables suivantes :
+
+### MSISDNRange
+
+```
+- id (UUID)
+- blockName (String)
+- nationalDestinationCode (int)
+- startSubscriberNumber (long)
+- endSubscriberNumber (long)
+- status (LOADING, DONE, FAILED)
+- createdAt
+- updatedAt
+```
+
+### phone_number
+
+```
+- id (UUID)
+- msisdn (varchar UNIQUE)
+- status (AVAILABLE, RESERVED, ACTIVATED, BLOCKED, RECYCLED)
+- range_id (FK MSISDNRange)
+- created_at
+```
+
+### number_history
+
+```
+- id (UUID)
+- msisdn (varchar)
+- action (CREATED, RESERVED, ACTIVATED, etc.)
+- timestamp
+```
+
+---
+
+## 🎯 Objectif
+
+Créer une API REST réactive :
+
+```
+POST /api/msisdn-ranges/generate
+```
+
+### Payload :
+
+```json
+{
+  "blockName": "Range_7700",
+  "nationalDestinationCode": 221,
+  "startSubscriberNumber": 770000000,
+  "endSubscriberNumber": 770999999
+}
+```
+
+---
+
+## ⚠ Contraintes Critiques
+
+1. startSubscriberNumber >= 770000000
+2. endSubscriberNumber <= 779999999
+3. startSubscriberNumber < endSubscriberNumber
+4. Aucun chevauchement entre ranges existants
+5. Supporte 100k à 1M+ numéros
+6. Très haute performance
+7. Idempotent
+8. Concurrency safe
+9. Aucun doublon possible
+10. Tolérant aux crash
+11. Supporte forte charge
+11. avoir creer exactement le nombre du range pas plus pas moins
+
+---
+
+# 🏗 Architecture Technique Requise
+
+## Stack
+
+* Spring Boot 3+
+* Java 21+
+* WebFlux
+* R2DBC PostgreSQL
+* Redis (pour lock distribué)
+* Flyway
+* Reactor
+* Transaction réactive
+* Batch insertion
+* Backpressure support
+
+---
+
+# 🧠 Stratégie d’Implémentation Demandée
+
+## 1️⃣ Validation & Lock distribué
+
+* Utiliser Redis pour lock :
+
+```
+msisdn-range-lock:{start}:{end}
+```
+
+* SETNX avec TTL
+* Si lock existe → erreur 409
+
+---
+
+## 2️⃣ Vérification chevauchement SQL
+
+Query optimisée avec index :
+
+```
+SELECT 1
+FROM msisdn_range
+WHERE NOT (
+    end_subscriber_number < :start
+    OR start_subscriber_number > :end
+)
+LIMIT 1;
+```
+
+Index composite obligatoire :
+
+```
+CREATE INDEX idx_range_start_end ON msisdn_range(start_subscriber_number, end_subscriber_number);
+```
+
+---
+
+## 3️⃣ Création du Range (status = LOADING)
+
+Insertion initiale avant génération.
+
+---
+
+## 4️⃣ Génération Haute Performance
+
+⚠ IMPORTANT : Ne jamais faire 1 insert par numéro.
+
+### Stratégie obligatoire :
+
+* Génération par batch de 5 000 ou 10 000
+* Utiliser Flux.rangeLong(start, end)
+* buffer(batchSize)
+* flatMap(batch -> bulkInsert(batch), concurrency=N)
+
+---
+
+## 5️⃣ Insertion Bulk Optimisée
+
+Deux approches acceptables :
+
+### Option A (recommandée) : COPY PostgreSQL
+
+Utiliser COPY FROM STDIN
+
+### Option B : Batch insert R2DBC
+
+Exemple pseudo :
+
+```
+INSERT INTO phone_number(msisdn, status, range_id)
+VALUES (...)
+```
+
+En batch groupé.
+
+---
+
+## 6️⃣ History en Bulk
+
+Insertion groupée également pour number_history.
+
+---
+
+## 7️⃣ Transaction Strategy
+
+* Transaction par batch
+* Pas une transaction globale
+* Status range mis à DONE uniquement à la fin
+* Si erreur → FAILED
+
+---
+
+## 8️⃣ Résilience
+
+* Si crash → job peut reprendre
+* Utiliser champ progress_position dans MSISDNRange si nécessaire
+* Reprise possible
+
+---
+
+## 9️⃣ Index Obligatoires
+
+```
+UNIQUE INDEX idx_phone_number_msisdn ON phone_number(msisdn)
+INDEX idx_phone_number_range ON phone_number(range_id)
+INDEX idx_history_msisdn ON number_history(msisdn)
+```
+
+---
+
+## 🔟 Performance Target
+
+* 1 million numéros < 30 secondes
+* Memory stable
+* Aucun OutOfMemory
+* Support backpressure
+
+---
+
+# 📦 Structure du Code Demandée
+
+```
+controller/
+service/
+repository/
+config/
+lock/
+batch/
+exception/
+```
+
+---
+
+# 🧪 Tests Obligatoires
+
+* Test chevauchement
+* Test concurrent (10 requêtes simultanées)
+* Test range 100k
+* Test range 1M
+* Test reprise après crash
+* Test lock redis
+
+---
+
+# 📊 Bonus (si possible)
+
+* Endpoint GET /api/msisdn-ranges/{id}/status
+* Métriques Micrometer
+* Logging structuré
+* Virtual Threads fallback possible
+* Retry policy
+
+---
+
+# 🔒 Sécurité
+
+* Idempotency key header support
+* Validation Bean
+* Timeout protection
+
+---
+
+# 🎯 Résultat Attendu
+
+Je veux :
+
+* Code complet production-ready
+* Clean (entity, controller, service(interface et impl), config, repository, etc..)
+* Thread-safe
+* Reactive
+* Ultra optimisé
+* Commenté
+* Aucun anti-pattern bloquant
+* Pas d’insertion naïve
+
+---
+
+# 🧠 Important
+
+Tu dois raisonner comme un Staff Engineer backend télécom qui construit un système de génération de MSISDN à très grande échelle.
+
+Priorité absolue :
+
+1. Performance
+2. Concurrency safety
+3. Zero duplicate
+4. Scalabilité
+5. Robustesse
+6. zero manquement
+7. creer exactement le nombre du range pas plus pas moins
+
+a partir de ce prompt, fais quelque choses excellement en e basant sur ce que tu as appris. tu peux proposer des solutions plus performantes, plus robustes, plus scalables,plus robustes,
+
