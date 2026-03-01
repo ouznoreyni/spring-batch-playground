@@ -1,23 +1,22 @@
 package sn.noreyni.springbatchplayground.dto;
 
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Pattern;
 
 public record GenerateRangeRequest(
 
         @NotBlank(message = "blockName is required")
         String blockName,
 
-        @NotNull(message = "nationalDestinationCode is required")
-        @Positive(message = "nationalDestinationCode must be positive")
-        Integer nationalDestinationCode,
+        @NotBlank(message = "nationalDestinationCode is required")
+        @Pattern(regexp = "\\d{2}", message = "nationalDestinationCode must be exactly 2 digits")
+        String nationalDestinationCode,
 
-        @NotNull(message = "startSubscriberNumber is required")
-        @Min(value = 770000000, message = "startSubscriberNumber must be >= 770000000")
-        Long startSubscriberNumber,
+        @NotBlank(message = "startSubscriberNumber is required")
+        @Pattern(regexp = "\\d{7}", message = "startSubscriberNumber must be exactly 7 digits")
+        String startSubscriberNumber,
 
-        @NotNull(message = "endSubscriberNumber is required")
-        Long endSubscriberNumber
+        @NotBlank(message = "endSubscriberNumber is required")
+        @Pattern(regexp = "\\d{7}", message = "endSubscriberNumber must be exactly 7 digits")
+        String endSubscriberNumber
 ) {}

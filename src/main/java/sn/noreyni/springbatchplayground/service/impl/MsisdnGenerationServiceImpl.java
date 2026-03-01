@@ -53,12 +53,16 @@ public class MsisdnGenerationServiceImpl implements MsisdnGenerationService {
 
     @Override
     public Mono<GenerateRangeResponse> generateRange(GenerateRangeRequest request, String idempotencyKey) {
-        long start = request.startSubscriberNumber();
-        long end = request.endSubscriberNumber();
-        int ndc = request.nationalDestinationCode();
+        int ndc = Integer.parseInt(request.nationalDestinationCode());
+        long rawStart = Long.parseLong(request.startSubscriberNumber());
+        long rawEnd = Long.parseLong(request.endSubscriberNumber());
+        // Compute effective start/end: national_destination_code + subscriber_number
+        long multiplier = computeMultiplier();
+        long start = ndc * multiplier + rawStart;
+        long end = ndc * multiplier + rawEnd;
 
         // Step 1: Validate range bounds
-        validateRange(start, end);
+        validateRange(start, end, rawStart, rawEnd);
 
         // Step 2: Idempotency - check if range already exists
         return rangeRepository.findByBoundaries(start, end, ndc)
@@ -125,14 +129,19 @@ public class MsisdnGenerationServiceImpl implements MsisdnGenerationService {
                 });
     }
 
-    private void validateRange(long start, long end) {
+    private long computeMultiplier() {
+        int digits = String.valueOf(properties.maxSubscriberNumber()).length();
+        return (long) Math.pow(10, digits);
+    }
+
+    private void validateRange(long start, long end, long rawStart, long rawEnd) {
         if (start >= end) {
             throw new InvalidRangeException("startSubscriberNumber must be < endSubscriberNumber");
         }
-        if (start < properties.minSubscriberNumber()) {
+        if (rawStart < properties.minSubscriberNumber()) {
             throw new InvalidRangeException("startSubscriberNumber must be >= " + properties.minSubscriberNumber());
         }
-        if (end > properties.maxSubscriberNumber()) {
+        if (rawEnd > properties.maxSubscriberNumber()) {
             throw new InvalidRangeException("endSubscriberNumber must be <= " + properties.maxSubscriberNumber());
         }
     }
@@ -141,8 +150,12 @@ public class MsisdnGenerationServiceImpl implements MsisdnGenerationService {
      * Create a new range and start async generation.
      */
     private Mono<GenerateRangeResponse> createAndGenerate(GenerateRangeRequest request) {
-        long start = request.startSubscriberNumber();
-        long end = request.endSubscriberNumber();
+        int ndc = Integer.parseInt(request.nationalDestinationCode());
+        long rawStart = Long.parseLong(request.startSubscriberNumber());
+        long rawEnd = Long.parseLong(request.endSubscriberNumber());
+        long multiplier = computeMultiplier();
+        long start = ndc * multiplier + rawStart;
+        long end = ndc * multiplier + rawEnd;
 
         // Step 3: Acquire distributed lock
         return distributedLock.tryLock(start, end)
@@ -165,7 +178,7 @@ public class MsisdnGenerationServiceImpl implements MsisdnGenerationService {
                                 long totalCount = end - start + 1;
                                 MsisdnRange range = new MsisdnRange();
                                 range.setBlockName(request.blockName());
-                                range.setNationalDestinationCode(request.nationalDestinationCode());
+                                range.setNationalDestinationCode(ndc);
                                 range.setStartSubscriberNumber(start);
                                 range.setEndSubscriberNumber(end);
                                 range.setStatus(RangeStatus.LOADING);
@@ -214,7 +227,6 @@ public class MsisdnGenerationServiceImpl implements MsisdnGenerationService {
         int batchSize = properties.batchSize();
         int concurrency = properties.concurrency();
         UUID rangeId = range.getId();
-        int ndc = range.getNationalDestinationCode();
 
         // Total numbers to generate: end - startFrom + 1
         long totalToGenerate = end - startFrom + 1;
@@ -236,7 +248,7 @@ public class MsisdnGenerationServiceImpl implements MsisdnGenerationService {
                             return state + 1;
                         })
                 .buffer(batchSize)
-                .flatMap(batch -> processBatch(batch, ndc, rangeId, range), concurrency)
+                .flatMap(batch -> processBatch(batch, rangeId, range), concurrency)
                 .then()
                 .then(Mono.defer(() -> {
                     sample.stop(generationTimer);
@@ -258,9 +270,9 @@ public class MsisdnGenerationServiceImpl implements MsisdnGenerationService {
      * Uses GREATEST for progress_position and SQL increment for created_count
      * to be safe under concurrent batch execution.
      */
-    private Mono<Integer> processBatch(List<Long> batch, int ndc, UUID rangeId,
+    private Mono<Integer> processBatch(List<Long> batch, UUID rangeId,
                                         MsisdnRange range) {
-        return bulkInsertService.bulkInsertPhoneNumbers(batch, ndc, rangeId)
+        return bulkInsertService.bulkInsertPhoneNumbers(batch, rangeId)
                 .flatMap(insertedCount -> {
                     long progressPos = batch.getLast() - range.getStartSubscriberNumber() + 1;
 
@@ -286,7 +298,8 @@ public class MsisdnGenerationServiceImpl implements MsisdnGenerationService {
                 range.getCreatedCount(),
                 range.getProgressPosition(),
                 range.getCreatedAt(),
-                range.getUpdatedAt()
+                range.getUpdatedAt(),
+                range.getDuration()
         );
     }
 }

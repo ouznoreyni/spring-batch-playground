@@ -14,7 +14,7 @@ public record MsisdnGenerationProperties(
         if (batchSize <= 0) batchSize = 10000;
         if (concurrency <= 0) concurrency = 4;
         if (lockTtlSeconds <= 0) lockTtlSeconds = 600;
-        if (minSubscriberNumber <= 0) minSubscriberNumber = 770000000L;
-        if (maxSubscriberNumber <= 0) maxSubscriberNumber = 779999999L;
+        if (minSubscriberNumber < 0) minSubscriberNumber = 0L;
+        if (maxSubscriberNumber <= 0) maxSubscriberNumber = 9999999L;
     }
 }

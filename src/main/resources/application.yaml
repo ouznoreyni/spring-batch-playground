@@ -46,11 +46,13 @@ springdoc:
 # MSISDN generation configuration
 msisdn:
   generation:
-    batch-size: 10000
+    # batch-size: 10000
+    #concurrency: 4
+    batch-size: 20000
     concurrency: 4
     lock-ttl-seconds: 600
-    min-subscriber-number: 770000000
-    max-subscriber-number: 779999999
+    min-subscriber-number: 0
+    max-subscriber-number: 9999999
 
 # Actuator / Metrics
 management:

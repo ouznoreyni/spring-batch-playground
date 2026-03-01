@@ -42,7 +42,6 @@ public class BulkInsertService {
      * Uses ON CONFLICT DO NOTHING for idempotency (crash recovery).
      */
     public Mono<Integer> bulkInsertPhoneNumbers(List<Long> subscriberNumbers,
-                                                 int nationalDestinationCode,
                                                  UUID rangeId) {
         if (subscriberNumbers.isEmpty()) {
             return Mono.just(0);
@@ -51,14 +50,13 @@ public class BulkInsertService {
         return Mono.usingWhen(
                 Mono.from(connectionFactory.create()),
                 connection -> batchTimer.record(() ->
-                        executeInsert(connection, subscriberNumbers, nationalDestinationCode, rangeId)),
+                        executeInsert(connection, subscriberNumbers, rangeId)),
                 connection -> Mono.from(connection.close())
         );
     }
 
     private Mono<Integer> executeInsert(Connection connection,
                                          List<Long> subscriberNumbers,
-                                         int nationalDestinationCode,
                                          UUID rangeId) {
         return Mono.from(connection.beginTransaction())
                 .then(Mono.defer(() -> {
@@ -74,7 +72,7 @@ public class BulkInsertService {
                             phoneSql.append(',');
                             historySql.append(',');
                         }
-                        String msisdn = String.valueOf(nationalDestinationCode) + subscriberNumbers.get(i);
+                        String msisdn = String.valueOf(subscriberNumbers.get(i));
                         String phoneUuid = UUID.randomUUID().toString();
                         String historyUuid = UUID.randomUUID().toString();
 

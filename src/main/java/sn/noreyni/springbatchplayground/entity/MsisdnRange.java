@@ -44,6 +44,9 @@ public class MsisdnRange {
     @Column("updated_at")
     private OffsetDateTime updatedAt;
 
+    @Column("duration")
+    private Long duration;
+
     public MsisdnRange() {}
 
     public UUID getId() { return id; }
@@ -78,4 +81,7 @@ public class MsisdnRange {
 
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public Long getDuration() { return duration; }
+    public void setDuration(Long duration) { this.duration = duration; }
 }

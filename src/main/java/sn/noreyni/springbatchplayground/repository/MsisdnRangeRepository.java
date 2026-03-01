@@ -27,9 +27,16 @@ public interface MsisdnRangeRepository extends ReactiveCrudRepository<MsisdnRang
 
     /**
      * Update range status atomically.
+     * Computes duration in seconds as (NOW() - created_at).
      */
     @Modifying
-    @Query("UPDATE msisdn_range SET status = :status, updated_at = NOW() WHERE id = :id")
+    @Query("""
+            UPDATE msisdn_range
+            SET status = :status,
+                updated_at = NOW(),
+                duration = EXTRACT(EPOCH FROM (NOW() - created_at))::BIGINT
+            WHERE id = :id
+            """)
     Mono<Integer> updateStatus(UUID id, String status);
 
     /**

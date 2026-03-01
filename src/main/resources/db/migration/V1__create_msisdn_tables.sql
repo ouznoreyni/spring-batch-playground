@@ -20,16 +20,17 @@ CREATE TABLE msisdn_range (
     created_count           BIGINT NOT NULL DEFAULT 0,
     created_at              TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at              TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    duration                BIGINT DEFAULT NULL,
 
     CONSTRAINT chk_range_status CHECK (status IN ('LOADING', 'DONE', 'FAILED')),
-    CONSTRAINT chk_range_order CHECK (start_subscriber_number < end_subscriber_number),
-    CONSTRAINT chk_range_bounds CHECK (
-        start_subscriber_number >= 770000000 AND end_subscriber_number <= 779999999
-    )
+    CONSTRAINT chk_range_order CHECK (start_subscriber_number < end_subscriber_number)
 );
 
 -- Composite index for overlap detection (critical for performance)
 CREATE INDEX idx_range_start_end ON msisdn_range(start_subscriber_number, end_subscriber_number);
+
+-- Composite index for keyset (cursor-based) pagination
+CREATE INDEX idx_range_created_at_id ON msisdn_range(created_at, id);
 
 -- ============================================================
 -- 2. phone_number: generated MSISDN numbers

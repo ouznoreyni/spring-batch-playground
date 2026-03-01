@@ -36,12 +36,12 @@ class MsisdnRangeControllerTest {
     void shouldReturn202() {
         UUID id = UUID.randomUUID();
         var response = new GenerateRangeResponse(
-                id, "Range_7700", 221, 770000000L, 770099999L,
+                id, "Range_7700", 21, 210000000L, 210099999L,
                 RangeStatus.LOADING, 100000, 0, 0,
-                OffsetDateTime.now(), OffsetDateTime.now()
+                OffsetDateTime.now(), OffsetDateTime.now(), null
         );
 
-        when(generationService.generateRange(any(), anyString()))
+        when(generationService.generateRange(any(), any()))
                 .thenReturn(Mono.just(response));
 
         webClient.post()
@@ -50,9 +50,9 @@ class MsisdnRangeControllerTest {
                 .bodyValue("""
                         {
                           "blockName": "Range_7700",
-                          "nationalDestinationCode": 221,
-                          "startSubscriberNumber": 770000000,
-                          "endSubscriberNumber": 770099999
+                          "nationalDestinationCode": "21",
+                          "startSubscriberNumber": "0000000",
+                          "endSubscriberNumber": "0099999"
                         }
                         """)
                 .exchange()
@@ -71,9 +71,9 @@ class MsisdnRangeControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("""
                         {
-                          "nationalDestinationCode": 221,
-                          "startSubscriberNumber": 770000000,
-                          "endSubscriberNumber": 770099999
+                          "nationalDestinationCode": "21",
+                          "startSubscriberNumber": "0000000",
+                          "endSubscriberNumber": "0099999"
                         }
                         """)
                 .exchange()
@@ -92,9 +92,9 @@ class MsisdnRangeControllerTest {
                 .bodyValue("""
                         {
                           "blockName": "Range_7700",
-                          "nationalDestinationCode": 221,
-                          "startSubscriberNumber": 770000000,
-                          "endSubscriberNumber": 770099999
+                          "nationalDestinationCode": "21",
+                          "startSubscriberNumber": "0000000",
+                          "endSubscriberNumber": "0099999"
                         }
                         """)
                 .exchange()
@@ -113,9 +113,9 @@ class MsisdnRangeControllerTest {
                 .bodyValue("""
                         {
                           "blockName": "Range_7700",
-                          "nationalDestinationCode": 221,
-                          "startSubscriberNumber": 770000000,
-                          "endSubscriberNumber": 770099999
+                          "nationalDestinationCode": "21",
+                          "startSubscriberNumber": "0000000",
+                          "endSubscriberNumber": "0099999"
                         }
                         """)
                 .exchange()

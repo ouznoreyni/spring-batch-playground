@@ -16,5 +16,6 @@ public record GenerateRangeResponse(
         long createdCount,
         long progressPosition,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        Long duration
 ) {}
